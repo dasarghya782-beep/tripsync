@@ -8,13 +8,18 @@ import com.tripsync.expense.entity.ExpenseSplit;
 import com.tripsync.expense.repository.ExpenseRepository;
 import com.tripsync.expense.repository.ExpenseSplitRepository;
 import com.tripsync.trip.entity.Trip;
+import com.tripsync.trip.entity.TripMember;
+import com.tripsync.trip.entity.TripMemberRole;
 import com.tripsync.trip.repository.TripMemberRepository;
 import com.tripsync.trip.repository.TripRepository;
 import com.tripsync.user.entity.User;
 import com.tripsync.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.HashSet;
@@ -30,13 +35,20 @@ public class ExpenseService {
     private final TripMemberRepository tripMemberRepository;
     private  final UserRepository userRepository;
 
+    @CacheEvict(cacheNames = "tripBalances", key = "#p0")
     @Transactional
     public Expense createExpense(Long tripId, Long paidByUserId, CreateExpenseRequest request){
-        Trip trip = tripRepository.findById(tripId)
+
+        Trip trip = tripRepository.findActiveById(tripId)
                 .orElseThrow(()-> new ResourceNotFoundException("Trip not found"));
-        if (!tripMemberRepository.existsByTripIdAndUserId(tripId,paidByUserId)){
-            throw new IllegalArgumentException("Payment user is not a trip member");
+
+        TripMember payer = tripMemberRepository.findByTripIdAndUserId(tripId,paidByUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "You are not a member of this trip"));
+        if (payer.getRole()== TripMemberRole.VIEWER){
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Viewers cannot add expenses");
         }
+
         BigDecimal splitTotal = BigDecimal.ZERO;
         Set<Long> userIds = new HashSet<>();
         for (ExpenseSplitRequest split: request.splits()){

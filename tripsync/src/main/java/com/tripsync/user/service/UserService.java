@@ -146,7 +146,8 @@ public class UserService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Admin accounts cannot be deleted through this endpoint");
 
         }
-        userRepository.delete(user);
+        user.setStatus(AccountStatus.DELETED);
+        userRepository.save(user);
     }
 
     private UserResponse toUserResponse(User user){

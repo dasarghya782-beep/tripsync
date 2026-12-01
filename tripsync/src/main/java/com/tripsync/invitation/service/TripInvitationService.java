@@ -17,6 +17,7 @@ import com.tripsync.user.entity.User;
 import com.tripsync.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,7 +49,7 @@ public class TripInvitationService {
     @Transactional
     public InvitationResponse inviteMember(Long tripId, InviteMemberRequest request, String authenticatedEmail){
         User inviter = getUser(authenticatedEmail);
-        Trip trip = tripRepository.findById(tripId)
+        Trip trip = tripRepository.findActiveById(tripId)
                 .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Trip not found."));
 
         if (trip.getOwner()==null||!trip.getOwner().getId().equals(inviter.getId())){
@@ -91,6 +92,7 @@ public class TripInvitationService {
         return toResponse(savedInvitation);
     }
 
+    @CacheEvict(cacheNames = "tripBalances", allEntries = true)
     @Transactional
     public InvitationResponse acceptInvitation(String  token, String authenticatedEmail){
         User user = getUser(authenticatedEmail);

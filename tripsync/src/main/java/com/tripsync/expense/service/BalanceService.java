@@ -10,6 +10,7 @@ import com.tripsync.settlement.repository.SettlementRepository;
 import com.tripsync.trip.entity.TripMember;
 import com.tripsync.trip.repository.TripMemberRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +27,7 @@ public class BalanceService {
     private final ExpenseSplitRepository splitRepository;
     private final SettlementRepository settlementRepository;
 
+    @Cacheable(cacheNames = "tripBalances", key = "#p0")
     @Transactional(readOnly = true)
     public List<MemberBalanceResponse> getBalances(Long tripId){
         List<TripMember> members = tripMemberRepository.findByTripId(tripId);

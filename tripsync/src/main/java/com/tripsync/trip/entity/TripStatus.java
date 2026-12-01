@@ -5,5 +5,6 @@ public enum TripStatus {
     PLANNED,
     ACTIVE,
     COMPLETED,
-    CANCELLED
+    CANCELLED,
+    DELETED
 }

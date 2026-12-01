@@ -5,11 +5,13 @@ import com.tripsync.trip.dto.*;
 import com.tripsync.trip.entity.Trip;
 import com.tripsync.trip.entity.TripMember;
 import com.tripsync.trip.entity.TripMemberRole;
+import com.tripsync.trip.entity.TripStatus;
 import com.tripsync.trip.repository.TripMemberRepository;
 import com.tripsync.trip.repository.TripRepository;
 import com.tripsync.user.entity.User;
 import com.tripsync.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +58,7 @@ public class TripService {
         List<TripMember> memberships = tripMemberRepository.findByUserId(user.getId());
         return memberships.stream()
                 .map(TripMember::getTrip)
+                .filter(trip -> trip.getStatus() != TripStatus.DELETED)
                 .distinct()
                 .map(this::toTripResponse)
                 .toList();
@@ -85,8 +88,8 @@ public class TripService {
         User user = getUserByEmail(authenticatedEmail);
         Trip trip = getTrip(tripId);
         requireOwnership(trip,user);
-        tripMemberRepository.deleteAll(tripMemberRepository.findByTripId(tripId));
-        tripRepository.delete(trip);
+        trip.setStatus(TripStatus.DELETED);
+        tripRepository.save(trip);
     }
 
     @Transactional(readOnly = true)
@@ -122,6 +125,7 @@ public class TripService {
         return  toMemberResponse(saved);
     }
 
+    @CacheEvict(cacheNames = "tripBalances", key = "#p0")
     public void removeMember(Long tripId,Long targetUserId,String authenticatedEmail){
         User actor = getUserByEmail(authenticatedEmail);
         Trip trip = getTrip(tripId);
@@ -135,7 +139,7 @@ public class TripService {
     }
 
     private Trip getTrip(Long tripId){
-        return tripRepository.findById(tripId)
+        return tripRepository.findActiveById(tripId)
                 .orElseThrow(()->new ResourceNotFoundException("Trip not found with id: "+tripId));
     }
     private User getUserByEmail(String email){

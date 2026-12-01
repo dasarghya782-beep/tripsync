@@ -10,6 +10,7 @@ import com.tripsync.trip.repository.TripRepository;
 import com.tripsync.user.entity.User;
 import com.tripsync.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,7 @@ public class SettlementService {
     private final TripMemberRepository tripMemberRepository;
     private final UserRepository userRepository;
 
+    @CacheEvict(cacheNames = "tripBalances", key = "#p0")
     @Transactional
     public Settlement createSettlement(
             Long tripId,
@@ -33,7 +35,7 @@ public class SettlementService {
         if (payerId.equals(request.payeeId())){
             throw new IllegalArgumentException("Payer and payee cannot be same user");
         }
-        Trip trip = tripRepository.findById(tripId)
+        Trip trip = tripRepository.findActiveById(tripId)
                 .orElseThrow(()->
                         new ResourceNotFoundException("Trip not found"));
 

@@ -1,6 +1,7 @@
 package com.tripsync.document.service;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
@@ -15,7 +16,8 @@ import java.nio.file.Paths;
 import java.util.UUID;
 
 @Service
-public class DocumentStorageService {
+@Profile("!s3")
+public class DocumentStorageService implements DocumentStorage{
 
     private final Path root;
 
@@ -25,6 +27,7 @@ public class DocumentStorageService {
                 .normalize();
     }
 
+    @Override
     public String store(MultipartFile file){
         try{
             Files.createDirectories(root);
@@ -49,6 +52,7 @@ public class DocumentStorageService {
         }
     }
 
+    @Override
     public Resource load(String storageKey){
         Path target = root.resolve(storageKey).normalize();
         if (!target.startsWith(root)){
@@ -61,6 +65,7 @@ public class DocumentStorageService {
         return resource;
     }
 
+    @Override
     public void delete(String storageKey){
         Path target = root.resolve(storageKey).normalize();
         if (!target.startsWith(root)){

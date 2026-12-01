@@ -1,5 +1,6 @@
 package com.tripsync.expense.dto;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
 
 public record MemberBalanceResponse(
@@ -10,6 +11,6 @@ public record MemberBalanceResponse(
         BigDecimal settlementsSent,
         BigDecimal settlementsReceived,
         BigDecimal netBalance
-) {
+) implements Serializable {
 
 }

@@ -5,6 +5,7 @@ import com.tripsync.document.dto.DocumentResponse;
 import com.tripsync.document.entity.TripDocument;
 import com.tripsync.document.repository.TripDocumentRepository;
 import com.tripsync.trip.entity.Trip;
+import com.tripsync.trip.entity.TripMemberRole;
 import com.tripsync.trip.repository.TripMemberRepository;
 import com.tripsync.trip.repository.TripRepository;
 import com.tripsync.user.entity.User;
@@ -37,7 +38,7 @@ public class TripDocumentService {
     private final TripRepository tripRepository;
     private final TripMemberRepository tripMemberRepository;
     private final UserRepository userRepository;
-    private final DocumentStorageService storageService;
+    private final DocumentStorage storageService;
 
     @Value("${app.document.max-size-bytes:10485760}")
     private long maxFileSize;
@@ -46,7 +47,7 @@ public class TripDocumentService {
     public DocumentResponse upload(Long tripId, MultipartFile file, String email){
         User user = getUser(email);
         Trip trip = getTrip(tripId);
-        ensureTripAccess(trip,user);
+        ensureCanWrite(trip,user);
 
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A non-empty file is required");
@@ -128,7 +129,7 @@ public class TripDocumentService {
     }
 
     private  Trip getTrip(Long tripId){
-        return tripRepository.findById(tripId)
+        return tripRepository.findActiveById(tripId)
                 .orElseThrow(()->
                         new ResponseStatusException(HttpStatus.NOT_FOUND,"Trip not found"));
     }
@@ -138,6 +139,17 @@ public class TripDocumentService {
         boolean isMember = tripMemberRepository.existsByTripIdAndUserId(trip.getId(),user.getId());
         if (!isOwner&&!isMember){
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,"You do not have access to this trip");
+        }
+    }
+
+    private void ensureCanWrite(Trip trip,User user){
+        boolean isOwner = trip.getOwner().getId().equals(user.getId());
+        boolean isEditor = tripMemberRepository.findByTripIdAndUserId(trip.getId(),user.getId())
+                .map(member -> member.getRole()==TripMemberRole.EDITOR
+                        || member.getRole()== TripMemberRole.OWNER)
+                .orElse(false);
+        if (!isOwner && !isEditor){
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Viewers cannot upload documents");
         }
     }
 

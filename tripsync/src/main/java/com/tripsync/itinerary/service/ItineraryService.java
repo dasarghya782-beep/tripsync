@@ -6,6 +6,7 @@ import com.tripsync.itinerary.entity.Itinerary;
 import com.tripsync.itinerary.repository.ActivityRepository;
 import com.tripsync.itinerary.repository.ItineraryRepository;
 import com.tripsync.trip.entity.Trip;
+import com.tripsync.trip.entity.TripMemberRole;
 import com.tripsync.trip.repository.TripMemberRepository;
 import com.tripsync.trip.repository.TripRepository;
 import com.tripsync.user.entity.User;
@@ -63,7 +64,7 @@ public class ItineraryService {
     public ItineraryResponse getItinerary(Long tripId,Long itineraryId,String authenticatedEmail){
         User user = getUser(authenticatedEmail);
         Trip trip = getTrip(tripId);
-        requireCanEdit(trip,user);
+        requireTripAccess(trip,user);
         Itinerary itinerary = getItineraryForTrip(tripId,itineraryId);
         return toItineraryResponse(itinerary);
     }
@@ -159,7 +160,7 @@ public class ItineraryService {
     }
 
     private Trip getTrip(Long tripId){
-        return tripRepository.findById(tripId).orElseThrow(()->
+        return tripRepository.findActiveById(tripId).orElseThrow(()->
                 new ResponseStatusException(HttpStatus.NOT_FOUND,"Trip not found"));
     }
 
@@ -222,6 +223,9 @@ public class ItineraryService {
         if (trip.getOwner()!=null&& trip.getOwner().getId().equals(user.getId())){
             return true;
         }
-        return tripMemberRepository.existsByTripIdAndUserId(trip.getId(),user.getId());
+        return tripMemberRepository.findByTripIdAndUserId(trip.getId(),user.getId())
+                .map(member -> member.getRole()== TripMemberRole.EDITOR
+                        || member.getRole()==TripMemberRole.OWNER)
+                .orElse(false);
     }
 }
